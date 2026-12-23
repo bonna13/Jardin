@@ -149,7 +149,7 @@ function ecranZone(id) {
   const z = zone(id); if (!z) return ecranJardin();
   return `<a class="lien" href="#/jardin">Mon jardin</a><div class="tete"><h1>${h(z.nom)}</h1><button class="lien" data-a="editerZone" data-id="${id}">Modifier</button></div>
   <p class="g">${TYPES_ZONE[z.type]}${z.surface != null ? ", " + nb(z.surface) + " m²" : ""}</p>${z.note ? `<p class="pre">${h(z.note)}</p>` : ""}
-  <div class="rang"><button class="btn p" data-a="noter" data-zone="${id}">Noter</button><button class="btn" data-a="demander" data-zone="${id}">Demander à Claude</button></div>
+  <div class="rang"><button class="btn p" data-a="noter" data-zone="${id}">Noter</button>${boutonPhoto(`data-zone="${id}"`)}<button class="btn" data-a="demander" data-zone="${id}">Demander à Claude</button></div>
   <h2>Plantes</h2><div class="bloc">${plantesDe(id).map(lignePlante).join("") || `<p class="vide">Aucune plante.</p>`}</div><button class="lien" data-a="nouvellePlante" data-zone="${id}">Ajouter une plante</button>
   <h2>Vie de la zone</h2>${fil(entreesZone(id), true)}`;
 }
@@ -162,7 +162,7 @@ function ecranPlante(id) {
   return `<a class="lien" href="#/zone/${p.zone}">${h(zone(p.zone)?.nom)}</a><div class="tete"><h1>${h(nomP(p))}</h1><button class="lien" data-a="editerPlante" data-id="${id}">Modifier</button></div>
   <p class="g">${h(infos)}${p.archive ? ", archivée" : ""}</p>${p.note ? `<p class="pre">${h(p.note)}</p>` : ""}
   ${Object.entries(parAn).map(([a, k]) => `<p>Récolte ${a} : <b>${nb(k)} kg</b></p>`).join("")}
-  <div class="rang"><button class="btn p" data-a="noter" data-plante="${id}">Noter ou photographier</button><button class="btn" data-a="demander" data-plante="${id}">Demander à Claude</button></div>
+  <div class="rang"><button class="btn p" data-a="noter" data-plante="${id}">Noter</button>${boutonPhoto(`data-plante="${id}"`)}<button class="btn" data-a="demander" data-plante="${id}">Demander à Claude</button></div>
   ${vueAnnee(p.espece)}${rs.length && !p.archive ? `<h2>En ${MOIS[m - 1]}</h2><div class="bloc">${rs.map(r => vueRegle(r, d.getFullYear(), m, false)).join("")}</div>` : ""}
   <h2>Vie de la plante</h2>${fil(l, false)}`;
 }
@@ -212,6 +212,8 @@ const val = n => F.querySelector(`[name="${n}"]`)?.value.trim() ?? "";
 const nombre = (n, t) => { const x = lire(val(n)); if (Number.isNaN(x)) { toast(t + " : écris un nombre, par exemple 2,5."); throw 0; } return x; };
 const valN = x => x == null ? "" : String(x).replace(".", ",");
 const pied = (id, a) => `<div class="rang"><button class="btn p">Enregistrer</button>${id ? `<button type="button" class="btn d" data-a="${a}" data-id="${id}">Supprimer</button>` : ""}</div>`;
+const CAM = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`;
+const boutonPhoto = d => `<label class="btn cam"><input type="file" accept="image/*" capture="environment" data-photo ${d}>${CAM}Prendre une photo</label>`;
 let soumettre;
 F.addEventListener("submit", async e => { e.preventDefault(); const b = $("button.p", F); if (b.disabled) return; b.disabled = true; try { await soumettre(); } catch (x) { if (x !== 0) { console.error(x); toast("Une erreur a empêché l'enregistrement."); } } if (b.isConnected) b.disabled = false; });
 
@@ -238,7 +240,7 @@ function formEntree(e, options = {}) {
   <div class="deux">${champ("Quantité totale", `<input name="quantite" inputmode="decimal" autocomplete="off" value="${valN(e.quantite)}">`)}${champ("Unité", `<select name="unite">${UNITES.map(u => `<option ${u === (e.unite || "g") ? "selected" : ""}>${u}</option>`).join("")}</select>`)}</div><p class="g" id="calc"></p><div id="alertes"></div></div>
   <div id="rec">${champ("Poids récolté, en kg", `<input name="recolte" inputmode="decimal" autocomplete="off" value="${valN(e.recolte)}">`)}</div>
   ${champ("Remarque", `<textarea name="note">${h(e.note)}</textarea>`)}
-  ${champ("Photos", `<input type="file" name="photos" accept="image/*" multiple>`)}<div class="ph" id="apercu"></div>
+  <fieldset><legend>Photos</legend><div class="puces"><label class="puce btn-photo"><input type="file" name="prise" accept="image/*" capture="environment"><span>${CAM}Prendre une photo</span></label><label class="puce"><input type="file" name="photos" accept="image/*" multiple><span>Choisir une photo</span></label></div><div class="ph" id="apercu"></div></fieldset>
   ${champ("Prochain passage, si besoin", `<input type="date" name="prochain" value="${e.prochain || ""}">`)}<div class="puces">${[7, 14, 21, 28].map(n => `<button type="button" class="btn" data-dans="${n}">+ ${n} j</button>`).join("")}</div>
   ${pied(e.id, "supprimerEntree")}</form>`);
   const champF = n => F.querySelector(`[name="${n}"]`);
@@ -259,11 +261,16 @@ function formEntree(e, options = {}) {
   champF("produit").onchange = () => { const p = produit(val("produit")); if (p) champF("unite").value = p.unite; maj(); };
   $("form", F).oninput = maj;
   $$("[data-dans]", F).forEach(b => b.onclick = () => { champF("prochain").value = plusJours(val("date") || iso(), +b.dataset.dans); });
-  champF("photos").onchange = async ev => {
-    for (const f of ev.target.files) { try { const p = await reduire(f), u = URL.createObjectURL(enBlob(p)); urls.push(u); nouvelles.push(p); $("#apercu", F)?.insertAdjacentHTML("beforeend", `<button type="button" aria-label="Photo ajoutée"><img src="${u}" alt=""></button>`); } catch { toast("Une photo n'a pas pu être lue."); } }
-    ev.target.value = "";
+  const ajouter = async fichiers => {
+    for (const f of fichiers) { try { const p = await reduire(f), u = URL.createObjectURL(enBlob(p)); urls.push(u); nouvelles.push(p); const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", "Retirer cette photo"); b.innerHTML = `<img src="${u}" alt=""><span aria-hidden="true">×</span>`; b.onclick = () => { nouvelles = nouvelles.filter(x => x !== p); b.remove(); }; $("#apercu", F)?.append(b); } catch { toast("Une photo n'a pas pu être lue."); } }
   };
+  /* Tant qu'une photo se prépare, l'enregistrement attend. */
+  let attente = Promise.resolve();
+  const recevoir = l => { attente = attente.then(() => ajouter(l)); };
+  ["prise", "photos"].forEach(n => champF(n).onchange = ev => { recevoir([...ev.target.files]); ev.target.value = ""; });
+  if (options.fichiers) recevoir(options.fichiers);
   soumettre = async () => {
+    await attente;
     const g = $('[name="genre"]:checked', F).value, prod = ["traitement", "fertilisation"].includes(g);
     if (!val("date")) return toast("Choisis une date.");
     const pr = val("prochain"); if (pr && pr < val("date")) return toast("Le prochain passage doit être après la date de la note.");
@@ -402,7 +409,7 @@ const A = {
   demander: d => demander(d.plante, d.zone), exporter: () => exporter(), choisirImport: () => $("#import").click()
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b && b.type !== "checkbox") A[b.dataset.a](b.dataset, b); else if (e.target === F) { if (!$("form textarea, form input", F)) F.close(); } });
-document.addEventListener("change", e => { const b = e.target; if (b.id === "import") { if (b.files[0]) importer(b.files[0]); b.value = ""; } else if (b.dataset.a && b.type === "checkbox") A[b.dataset.a](b.dataset, b); });
+document.addEventListener("change", e => { const b = e.target; if ("photo" in b.dataset) { const l = [...b.files]; b.value = ""; if (l.length) formEntree({ genre: "observation", zone: b.dataset.zone, plantes: b.dataset.plante ? [b.dataset.plante] : undefined }, { fichiers: l }); } else if (b.id === "import") { if (b.files[0]) importer(b.files[0]); b.value = ""; } else if (b.dataset.a && b.type === "checkbox") A[b.dataset.a](b.dataset, b); });
 addEventListener("hashchange", () => rendre(true));
 let jourVu = iso(); document.addEventListener("visibilitychange", () => { if (!document.hidden && iso() !== jourVu) { jourVu = iso(); if (!F.open) rendre(); } });
 
