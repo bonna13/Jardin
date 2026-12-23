@@ -31,7 +31,7 @@ function ecrire(magasins, f) {
   return new Promise((ok, ko) => { const t = base.transaction(magasins, "readwrite"); f(t); t.oncomplete = () => ok(); t.onerror = t.onabort = () => ko(t.error); });
 }
 async function sauver() {
-  try { await ecrire(["etat"], t => t.objectStore("etat").put(E, "jardin")); return true; }
+  try { await ecrire(["etat"], t => t.objectStore("etat").put(E, "jardin")); planifier(); return true; }
   catch (e) { toast("Enregistrement impossible : la mémoire du téléphone est peut-être pleine."); return false; }
 }
 const lirePhoto = id => req(base.transaction("photos").objectStore("photos").get(id));
@@ -127,9 +127,11 @@ function ecranAccueil() {
   const perso = E.taches.filter(t => m === mr ? (t.date.startsWith(prefixe) || (!t.faite && t.date < iso())) : t.date.startsWith(prefixe)).sort((a, b) => a.date.localeCompare(b.date));
   const pass = m === mr ? passages().filter(e => ecart(iso(), e.prochain) <= 14) : passages().filter(e => e.prochain.startsWith(prefixe));
   const n = reste.length + perso.filter(t => !t.faite).length;
-  const aSauver = E.entrees.length && (!E.sauvegarde || ecart(E.sauvegarde, iso()) >= 30);
+  const aSauver = !G && E.entrees.length && (!E.sauvegarde || ecart(E.sauvegarde, iso()) >= 30);
+  if (!E.zones.length) return `<h1>Mon jardin</h1><p>Le jardin est vide sur cet appareil.</p><div class="rang"><button class="btn p" data-a="connecter">Relier au jardin existant</button><button class="btn" data-a="nouvelleZone">Créer ma première zone</button></div><p class="g">Installe d'abord l'appli sur l'écran d'accueil : dans Safari, bouton Partager, puis « Sur l'écran d'accueil ».</p>`;
   return `<h1>${cap(MOIS[m - 1])} ${an}</h1><p class="g">${n ? pl(n, "tâche") + " à faire" : "Tout est fait pour ce mois"}</p>
   <div class="mois" role="group" aria-label="Choisir un mois">${MOIS.map((x, i) => `<button data-a="mois" data-m="${i + 1}" class="${i + 1 === m ? "on" : ""} ${i + 1 === mr ? "nu" : ""}" aria-label="${x}" aria-pressed="${i + 1 === m}">${x[0].toUpperCase()}</button>`).join("")}</div>
+  ${G ? `<div class="avis" ${etatSync === "cle" || etatSync === "acces" ? "" : "hidden"}><span data-statut>${h(texteStatut())}</span></div>` : ""}
   ${aSauver ? `<div class="avis">${E.sauvegarde ? "Dernière sauvegarde le " + dateFr(E.sauvegarde) + "." : "Ton journal n'a pas encore de sauvegarde."} <a href="#/reglages">Sauvegarder</a></div>` : ""}
   ${pass.length ? `<h2>Passages à refaire</h2>${vuePassages(pass)}` : ""}
   <h2>À faire</h2><div class="bloc">${vueTachesPerso(perso.filter(t => !t.faite))}${reste.map(r => vueRegle(r, an, m)).join("")}${n ? "" : `<p class="vide">Rien en attente.</p>`}</div>
@@ -177,8 +179,9 @@ function ecranSoins() {
 }
 function ecranReglages() {
   const inst = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-  return `<h1>Réglages</h1><h2>Sauvegarde</h2><p>Tes données et tes photos restent dans ce téléphone. Rien n'est envoyé sur internet.</p>
+  return `<h1>Réglages</h1>
   ${inst ? "" : `<div class="avis"><b>Installe l'appli avant de la remplir.</b> Dans Safari : bouton Partager, puis « Sur l'écran d'accueil ». L'appli installée a sa propre mémoire, séparée de celle de Safari.</div>`}
+  ${blocGithub()}<h2>Sauvegarde dans un fichier</h2>${G ? "" : "<p>Pour l'instant, tes données et tes photos sont seulement dans ce téléphone.</p>"}
   <p>Dernière sauvegarde : ${E.sauvegarde ? dateFr(E.sauvegarde) : "aucune"}</p>
   <div class="rang"><button class="btn p" data-a="exporter">Sauvegarder dans un fichier</button><button class="btn" data-a="choisirImport">Restaurer</button></div><input type="file" id="import" accept=".json,application/json" hidden>
   <p class="g">Enregistre le fichier dans iCloud Drive : si tu changes de téléphone ou supprimes l'appli, il te permettra de tout retrouver.</p>
@@ -200,10 +203,14 @@ function rendre(haut) {
   $("#nav").innerHTML = lien("accueil", "Ce mois") + lien("jardin", "Jardin") + `<button class="plus" data-a="noter" aria-label="Noter une intervention"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>` + lien("soins", "Traitements") + lien("reglages", "Réglages");
   scrollTo(0, haut ? 0 : y); chargerPhotos();
 }
-async function chargerPhotos(r = document) {
-  for (const im of $$("img[data-ph]", r)) { if (im.src) continue; const p = await lirePhoto(im.dataset.ph); if (p && im.isConnected) { const u = URL.createObjectURL(enBlob(p)); urls.push(u); im.src = u; } }
+async function poserPhoto(im) {
+  const p = await obtenirPhoto(im.dataset.ph); if (!im.isConnected) return;
+  if (p) { const u = URL.createObjectURL(enBlob(p)); urls.push(u); im.src = u; } else im.alt = "Photo indisponible sans réseau";
 }
+const oeil = new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting) { oeil.unobserve(x.target); poserPhoto(x.target); } }), { rootMargin: "200px" });
+function chargerPhotos(r = document) { $$("img[data-ph]", r).forEach(im => { if (!im.src) oeil.observe(im); }); }
 const F = $("#feuille");
+F.addEventListener("close", () => { if (encore) { rendre(); planifier(300); } });
 function feuille(html) { F.innerHTML = html; if (!F.open) F.showModal(); F.scrollTop = 0; }
 const entete = t => `<div class="dt"><h2>${h(t)}</h2><button type="button" class="lien" data-a="fermer">Fermer</button></div>`;
 const champ = (t, c, aide) => `<label class="ch"><span>${t}</span>${c}${aide ? `<small class="g">${aide}</small>` : ""}</label>`;
@@ -277,14 +284,14 @@ function formEntree(e, options = {}) {
     const x = { id: e.id || uid(), cree: e.cree || Date.now(), regle: e.regle || null, titre: g === (e.genre || g) ? e.titre || "" : "", genre: g, date: val("date"), zone: val("zone"), plantes: choisies(), note: val("note"),
       produit: prod ? val("produit") : "", quantite: prod && val("produit") ? nombre("quantite", "Quantité") : null, unite: val("unite"), recolte: g === "recolte" ? nombre("recolte", "Poids") : null, prochain: pr, suite: pr === e.prochain ? e.suite || "" : "" };
     const avant = JSON.stringify(E), ids = nouvelles.map(uid);
-    if (!neuf) { const old = E.entrees.find(o => o.id === e.id); mouvement(old, 1); E.entrees = E.entrees.filter(o => o !== old); }
+    if (!neuf) { const old = E.entrees.find(o => o.id === e.id); if (old) mouvement(old, 1); E.entrees = E.entrees.filter(o => o !== old); }
     mouvement(x, -1); E.entrees.push(x);
     if (options.refait) { const o = E.entrees.find(o => o.id === options.refait); if (o) o.suite = x.id; }
     E.photos.forEach(p => { if (p.entree === x.id) p.date = x.date; });
     ids.forEach(id => E.photos.push({ id, entree: x.id, date: x.date }));
     try { await ecrire(["etat", "photos"], t => { nouvelles.forEach((p, i) => t.objectStore("photos").put(p, ids[i])); t.objectStore("etat").put(E, "jardin"); }); }
     catch { E = JSON.parse(avant); return toast("Enregistrement impossible : la mémoire du téléphone est peut-être pleine."); }
-    navigator.storage?.persist?.(); F.close(); rendre(); toast("Noté dans le journal");
+    navigator.storage?.persist?.(); planifier(); F.close(); rendre(); toast("Noté dans le journal");
   };
 }
 async function effacerPhotos(l) { await ecrire(["photos"], t => l.forEach(p => t.objectStore("photos").delete(p.id))); E.photos = E.photos.filter(p => !l.includes(p)); }
@@ -342,7 +349,7 @@ async function demander(pid, zid) {
   <div class="rang"><button class="btn p">Copier et ouvrir Claude</button>${navigator.share ? `<button type="button" class="btn" id="part">Partager</button>` : ""}</div><details><summary><span class="g">Voir le texte préparé</span></summary><div class="pre" id="txt"></div></details></form>`);
   const texte = () => contexte(val("q") || "quel est l'état de cette plante et que dois-je faire maintenant ?", pid, zid), maj = () => $("#txt", F).textContent = texte();
   maj(); $("form", F).oninput = maj;
-  const fichiers = []; for (const x of ph) { const p = await lirePhoto(x.id); if (p) fichiers.push(new File([p.data], "photo-" + x.date + "-" + x.id + ".jpg", { type: p.type })); }
+  const fichiers = []; for (const x of ph) { const p = await obtenirPhoto(x.id); if (p) fichiers.push(new File([p.data], "photo-" + x.date + "-" + x.id + ".jpg", { type: p.type })); }
   soumettre = async () => { try { await navigator.clipboard.writeText(texte()); } catch { return toast("Copie refusée : ouvre « Voir le texte préparé » pour le copier à la main."); } F.close(); toast("Texte copié. Colle-le dans Claude.", "Ouvrir Claude", () => open("https://claude.ai/new", "_blank", "noopener")); };
   const b = $("#part", F); if (b) b.onclick = async () => { const d = { text: texte() }; if (fichiers.length && navigator.canShare?.({ files: fichiers })) d.files = fichiers; try { await navigator.share(d); } catch (e) { if (e.name !== "AbortError") toast("Le partage n'a pas fonctionné. Utilise la copie."); } };
 }
@@ -352,7 +359,8 @@ const b64 = a => { const o = new Uint8Array(a); let s = ""; for (let i = 0; i < 
 const deB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
 async function exporter() {
   const bouts = ['{"appli":"mon-jardin","etat":' + JSON.stringify({ ...E, sauvegarde: iso() }) + ',"images":{']; let v = "";
-  for (const x of E.photos) { const p = await lirePhoto(x.id); if (p) { bouts.push(v + JSON.stringify(x.id) + ':{"type":' + JSON.stringify(p.type) + ',"b64":"' + b64(p.data) + '"}'); v = ","; } }
+  if (E.photos.some(x => x.enLigne)) toast("Récupération des photos…");
+  for (const x of E.photos) { const p = await obtenirPhoto(x.id); if (!p) return toast("Une photo n'a pas pu être récupérée. Vérifie le réseau et réessaie."); { bouts.push(v + JSON.stringify(x.id) + ':{"type":' + JSON.stringify(p.type) + ',"b64":"' + b64(p.data) + '"}'); v = ","; } }
   bouts.push("}}"); const f = new File(bouts, "jardin-" + iso() + ".json", { type: "application/json" });
   const fini = async () => { E.sauvegarde = iso(); await sauver(); if (F.open) F.close(); rendre(); toast("Sauvegarde créée"); };
   const telecharger = () => { const u = URL.createObjectURL(f), a = document.createElement("a"); a.href = u; a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 6e4); };
@@ -365,9 +373,9 @@ async function importer(f) {
   catch { return toast("Ce fichier n'est pas une sauvegarde de l'appli."); }
   confirmer("Restaurer cette sauvegarde ?", `Elle contient ${pl(d.etat.entrees.length, "note")} et ${pl(d.etat.photos.length, "photo")}. Elle remplacera tout ce qui est actuellement dans l'appli.`, "Remplacer mes données", async () => {
     try { const im = Object.entries(d.images || {}).map(([id, p]) => [id, { type: "image/jpeg", data: deB64(p.b64) }]);
-      await ecrire(["etat", "photos"], t => { const s = t.objectStore("photos"); s.clear(); im.forEach(([id, p]) => s.put(p, id)); t.objectStore("etat").put(d.etat, "jardin"); }); }
+      await ecrire(["etat", "photos"], t => { const s = t.objectStore("photos"); s.clear(); im.forEach(([id, p]) => s.put(p, id)); d.etat.photos.forEach(x => { if (d.images?.[x.id]) delete x.enLigne; }); t.objectStore("etat").put(d.etat, "jardin"); }); }
     catch { return toast("Restauration impossible. Tes données actuelles sont conservées."); }
-    E = d.etat; F.close(); rendre(true); toast("Données restaurées");
+    E = d.etat; planifier(); F.close(); rendre(true); toast("Données restaurées");
   });
 }
 function confirmer(t, d, b, f) { feuille(`<form>${entete(t)}<p>${h(d)}</p><div class="rang"><button class="btn p">${h(b)}</button></div></form>`); soumettre = f; }
@@ -406,16 +414,19 @@ const A = {
   supprimerProduit: d => { if (E.entrees.some(e => e.produit === d.id)) return toast("Ce produit figure dans le journal : mets plutôt son stock à 0."); confirmer("Supprimer ce produit ?", "Il n'a servi à aucune intervention notée.", "Supprimer le produit", async () => { E.produits = E.produits.filter(p => p.id !== d.id); await apres(); }); },
   photo: d => { const x = E.photos.find(p => p.id === d.id), e = E.entrees.find(e => e.id === x.entree); feuille(`<div>${entete(dateFr(x.date))}<p class="g">${h(nomsCibles(e))}</p><img class="grande" data-ph="${x.id}" alt="Photo du ${dateFr(x.date)}"><button class="btn d" data-a="supprimerPhoto" data-id="${x.id}">Supprimer la photo</button></div>`); chargerPhotos(F); },
   supprimerPhoto: d => confirmer("Supprimer cette photo ?", "Elle sera effacée du téléphone.", "Supprimer la photo", async () => { await effacerPhotos(E.photos.filter(p => p.id === d.id)); await apres(); }),
+  connecter: () => formGithub(), synchro: async () => { toast("Synchronisation…"); await synchroniser(); rendre(); toast(texteStatut()); },
+  deconnecter: () => confirmer("Déconnecter GitHub ?", (attenteEnvoi() ? "En attente d'envoi : " + pl(attenteEnvoi(), "photo") + ". " : "") + "Le journal reste dans ce téléphone et dans le dépôt. Les photos en ligne ne seront plus visibles ici. Pense aussi à révoquer la clé sur GitHub si tu ne t'en sers plus.", "Déconnecter", async () => { G = null; etatSync = ""; await garderG(); F.close(); rendre(); }),
   demander: d => demander(d.plante, d.zone), exporter: () => exporter(), choisirImport: () => $("#import").click()
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b && b.type !== "checkbox") A[b.dataset.a](b.dataset, b); else if (e.target === F) { if (!$("form textarea, form input", F)) F.close(); } });
 document.addEventListener("change", e => { const b = e.target; if ("photo" in b.dataset) { const l = [...b.files]; b.value = ""; if (l.length) formEntree({ genre: "observation", zone: b.dataset.zone, plantes: b.dataset.plante ? [b.dataset.plante] : undefined }, { fichiers: l }); } else if (b.id === "import") { if (b.files[0]) importer(b.files[0]); b.value = ""; } else if (b.dataset.a && b.type === "checkbox") A[b.dataset.a](b.dataset, b); });
 addEventListener("hashchange", () => rendre(true));
-let jourVu = iso(); document.addEventListener("visibilitychange", () => { if (!document.hidden && iso() !== jourVu) { jourVu = iso(); if (!F.open) rendre(); } });
+addEventListener("online", () => planifier(500));
+let jourVu = iso(); document.addEventListener("visibilitychange", () => { if (!document.hidden) planifier(300); if (!document.hidden && iso() !== jourVu) { jourVu = iso(); if (!F.open) rendre(); } });
 
 (async () => {
-  try { base = await ouvrir(); E = await req(base.transaction("etat").objectStore("etat").get("jardin")); if (!E) { E = donneesDepart(); await sauver(); } }
+  try { base = await ouvrir(); E = await req(base.transaction("etat").objectStore("etat").get("jardin")); if (!E) E = { ...VIDE(), sauvegarde: null }; G = await req(base.transaction("etat").objectStore("etat").get("github")) || null; }
   catch { $("#vue").innerHTML = "<h1>Mémoire indisponible</h1><p>L'appli ne peut pas enregistrer ici. Ouvre-la hors navigation privée.</p>"; return; }
-  rendre(true);
+  rendre(true); planifier(100);
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

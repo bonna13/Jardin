@@ -64,6 +64,7 @@ fieldset{border:0;padding:0;margin:15px 0}.puces{display:flex;flex-wrap:wrap;gap
 .puce span{min-height:44px;padding:9px 14px;border:1px solid var(--trait);border-radius:12px;background:var(--carte);display:flex;align-items:center;font-size:16px}
 .puce input:checked+span{background:var(--vert);border-color:var(--vert);color:var(--surv);font-weight:600}.puce input:focus-visible+span{outline:3px solid var(--vert);outline-offset:2px}
 .deux{display:grid;grid-template-columns:1fr 1fr;gap:12px}.deux .ch{margin:0}
+[data-ph]{font-size:13px}
 #toast{position:fixed;z-index:9;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));max-width:480px;margin:auto;background:var(--encre);color:var(--fond);padding:12px 16px;border-radius:14px;display:none;justify-content:space-between;align-items:center;gap:12px;font-size:16px}
 #toast.on{display:flex}#toast button{background:none;border:0;color:inherit;font-weight:700;min-height:44px;text-decoration:underline}
 .grande{width:100%;border-radius:12px;display:block;margin:14px 0}[hidden]{display:none!important}

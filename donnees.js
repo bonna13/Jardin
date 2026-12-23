@@ -3,7 +3,7 @@
 const SRC = {
   truMyr: ["Truffaut, myrtillier", "https://www.truffaut.com/myrtillier-plantation-taille-entretien.html"],
   agrobio: ["Agrobio Bretagne, fiche myrtille", "https://www.agrobio-bretagne.org/voy_content/uploads/2022/02/FICHE_TK_MYRTILLE_WEB.pdf"],
-  suivi: ["Notre suivi de tes myrtilliers en 2026", ""],
+  suivi: ["Suivi personnel des myrtilliers", ""],
   framb: ["SeLoger, taille du framboisier", "https://edito.seloger.com/materiaux-equipements/autour-jardin/framboisiers-erreurs-de-taille-ruinent-recolte-de-framboises"],
   mure: ["Jardiner Malin, mûre", "https://www.jardiner-malin.fr/fiche/mures-murier.html"],
   cassis: ["Jardiner Malin, cassissier", "https://www.jardiner-malin.fr/fiche/cassissier-cassis.html"],
@@ -40,10 +40,10 @@ const REGLES = [
   ["myr-eau","myrtillier",[6,7,8],"soin","Arroser tous les jours en période chaude","Environ 2 à 3 L par pot, à l'eau de pluie. Tous les 2 ou 3 jours ne suffit pas et brûle le bord des feuilles.","suivi",1],
   ["myr-otio","myrtillier",[4,5,9,10],"surv","Chercher les encoches d'otiorhynque","Encoches en demi-cercle au bord des feuilles : les larves mangent les racines. Les nématodes se choisissent selon la température du sol indiquée sur la notice.","suivi"],
   ["myr-cuve","myrtillier",[4,5,6,7,8,9,10],"surv","Surveiller les larves de moustique dans la cuve","BTI compatible avec l'arrosage. Dose et renouvellement selon la notice.","suivi",1],
-  ["myr-recolte","myrtillier",[6,7,8,9],"recolte","Récolter les myrtilles","De mi-juin à fin septembre environ, selon les 7 variétés.","suivi",1],
+  ["myr-recolte","myrtillier",[6,7,8,9],"recolte","Récolter les myrtilles","De mi-juin à fin septembre environ, selon les variétés.","suivi",1],
   ["myr-hiver","myrtillier",[11,12,1],"soin","Désherber les pots et retirer les feuilles tombées","Arrosage réduit. Pas d'azote avant le printemps.","suivi"],
   ["fra-ete","framboisier",[7,8],"taille","Non remontant : couper les tiges qui ont porté","Juste après la récolte d'été, au ras du sol. Garde les jeunes tiges de l'année.","framb"],
-  ["fra-hiver","framboisier",[11,12,1,2],"taille","Remontant : tailler après la dernière récolte","Coupe la partie des tiges qui a fructifié. À vérifier d'abord : tes framboisiers sont-ils remontants, c'est-à-dire avec une 2e récolte en fin d'été ?",""],
+  ["fra-hiver","framboisier",[11,12,1,2],"taille","Remontant : tailler après la dernière récolte","Coupe la partie des tiges qui a fructifié. À vérifier d'abord : les framboisiers sont-ils remontants, c'est-à-dire avec une 2e récolte en fin d'été ?",""],
   ["fra-chlorose","framboisier",[4,5,6],"surv","Observer la couleur des feuilles","Jaune entre des nervures vertes : manque de fer probable en sol calcaire. Jaune uniforme : plutôt azote ou magnésium.","suivi"],
   ["fra-recolte","framboisier",[6,7],"recolte","Récolter les framboises","Une seconde récolte a lieu en fin d'été ou en automne sur les variétés remontantes.","framb",1],
   ["cas-taille","cassissier",[1,2],"taille","Tailler en fin d'hiver","Rabats les vieilles branches d'environ un tiers et aère le centre.","cassis"],
@@ -107,40 +107,6 @@ const REGLES = [
   ["pot-paillis","zone:potager",[5,6],"soin","Pailler et installer l'arrosage","Pose le paillage sur un sol déjà humide et réchauffé.",""],
   ["pot-plan","zone:potager",[1,2],"soin","Préparer le plan du potager","Change les familles de place : tomates et aubergines ne reviennent pas au même endroit que l'an passé.",""],
   ["pot-fin","zone:potager",[10,11],"soin","Arracher les plants finis et couvrir le sol","Écarte du compost les plants malades. Paillage ou engrais vert pour l'hiver.",""],
-  ["bam-paillis","bambou",[5],"soin","Pailler le pied du bambou","Ton Fargesia a souffert de la canicule.",""],
+  ["bam-paillis","bambou",[5],"soin","Pailler le pied du bambou","Le Fargesia craint la canicule.",""],
   ["bam-eau","bambou",[6,7,8],"soin","Arroser le bambou en période chaude","Feuilles enroulées : il manque d'eau.","",1]
 ].map(([id, cible, mois, cat, titre, detail, src, continu]) => ({ id, cible, mois, cat, titre, detail, src, continu: !!continu }));
-
-/* Inventaire de départ, entièrement modifiable dans l'appli. */
-function donneesDepart() {
-  const z = (id, nom, type, surface, note) => ({ id, nom, type, surface: surface ?? null, note: note || "" });
-  const p = (id, zone, nom, espece, variete, nb, note) => ({ id, zone, nom, espece, variete: variete || "", nb: nb ?? null, plante: "", note: note || "", archive: false });
-  const d = (id, nom, role, note, azote) => ({ id, nom, role, note: note || "", azote: !!azote, unite: "g", stock: null, seuil: null });
-  const myr = [["Chandler","Besoin de 800 à 1 000 h de froid : peut moins produire après un hiver doux."],["Duke","Besoin de 800 à 1 000 h de froid : peut moins produire après un hiver doux."],["Pink Lemonade",""],["Powder Blue",""],["Brightwell",""],["Premier",""],["Sunshine Blue",""]];
-  return {
-    version: 1,
-    zones: [
-      z("z-myr","Myrtilliers en pots","pots",null,"Pots arrosés à l'eau de pluie. pH visé : 4,5 à 5,5.\n2026 : chlorose ferrique au printemps, résorbée après soufre et Graferro. En septembre, encoches d'otiorhynque et bords de feuilles brûlés par le manque d'eau. En novembre, encoches toujours visibles."),
-      z("z-pet","Petits fruits","petits"), z("z-fra","Fraisiers","petits"), z("z-ver","Verger","verger"),
-      z("z-pot","Potager d'été","potager"), z("z-pel","Pelouse","pelouse",600), z("z-mas","Massif","massif")
-    ],
-    plantes: [
-      ...myr.map(([v, n], i) => p("p-myr" + (i + 1), "z-myr", v, "myrtillier", v, 1, n)),
-      p("p-framb","z-pet","Framboisiers","framboisier","",null,"En pleine terre, sol calcaire. Petits fruits et feuilles jaunies en 2026."),
-      p("p-cas","z-pet","Cassis","cassissier"), p("p-mur","z-pet","Mûres","murier"), p("p-aro","z-pet","Aronia","aronia"),
-      p("p-fri","z-fra","Fraisiers","fraisier"),
-      p("p-poi","z-ver","Poirier","poirier","Williams"), p("p-pru","z-ver","Prunier","prunier","Violette"), p("p-abr","z-ver","Abricotier","abricotier","Polonais"), p("p-oli","z-ver","Olivier","olivier"),
-      p("p-tom","z-pot","Tomates","tomate"), p("p-aub","z-pot","Aubergines","aubergine"), p("p-con","z-pot","Concombres","concombre"), p("p-cou","z-pot","Courgettes","courgette"), p("p-mel","z-pot","Melons","melon"), p("p-pas","z-pot","Pastèques","pasteque"),
-      p("p-pel","z-pel","Pelouse","pelouse"), p("p-bam","z-mas","Bambou","bambou","Fargesia robusta 'Campbell'",null,"A souffert de la chaleur et du manque d'eau.")
-    ],
-    produits: [
-      d("d-fer","Graferro EDDHA 6 %","Fer chélaté, contre la chlorose"),
-      d("d-sang","Solabiol Sang et Corne","Engrais organique azoté (N 12)","Jamais la même semaine que l'Engrais Hortensias.",true),
-      d("d-hort","Solabiol Engrais Hortensias","Engrais NPK 7-4-7 pour plantes acidophiles","Jamais la même semaine que le Sang et Corne.",true),
-      d("d-k","Sulfate de potassium","Apport de potassium"), d("d-mg","Sulfate de magnésium (sel d'Epsom)","Apport de magnésium"),
-      d("d-s","Soufre","Baisse du pH","Action lente, ralentie par le froid."),
-      d("d-bti","BTI","Larves de moustique dans la cuve","Sans effet sur le pH de l'eau.")
-    ],
-    entrees: [], taches: [], faites: {}, photos: [], sauvegarde: null
-  };
-}
