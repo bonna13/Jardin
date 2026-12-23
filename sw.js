@@ -1,5 +1,5 @@
 // Cache hors ligne. Changer VERSION à chaque mise à jour de l'appli.
-const VERSION = "jardin-3";
+const VERSION = "jardin-4";
 const FICHIERS = ["./", "index.html", "donnees.js", "app.js", "sync.js", "style.css", "manifest.webmanifest", "icone-180.png", "icone-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));

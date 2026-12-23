@@ -16,7 +16,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const pl = (n, m) => nb(n) + " " + m + (n >= 2 ? "s" : "");
 const tri = (a, b) => b.date.localeCompare(a.date) || (b.cree || 0) - (a.cree || 0);
 const GENRES = { observation: "Observation", arrosage: "Arrosage", taille: "Taille", plantation: "Semis ou plantation", fertilisation: "Engrais", traitement: "Traitement", entretien: "Entretien", recolte: "Récolte" };
-const GENRE_CAT = { taille: "taille", plant: "plantation", soin: "entretien", surv: "observation", recolte: "recolte" };
+const GENRE_CAT = { trait: "traitement", taille: "taille", plant: "plantation", soin: "entretien", surv: "observation", recolte: "recolte" };
 const UNITES = ["g", "kg", "ml", "L", "unité"];
 
 /* ---------- Stockage dans le téléphone ---------- */
@@ -121,7 +121,7 @@ function vueAnnee(espece) {
 let moisVu = null;
 function ecranAccueil() {
   const auj = new Date(), mr = auj.getMonth() + 1, m = moisVu ?? mr, an = auj.getFullYear() + (m < mr ? 1 : 0);
-  const rs = REGLES.filter(r => r.mois.includes(m) && active(r)), une = rs.filter(r => !r.continu), cont = rs.filter(r => r.continu);
+  const rs = REGLES.filter(r => r.mois.includes(m) && active(r)), une = rs.filter(r => !r.continu).sort((a, b) => (b.cat === "trait") - (a.cat === "trait")), cont = rs.filter(r => r.continu);
   const reste = une.filter(r => !E.faites[cle(r, an, m)]), fait = une.filter(r => E.faites[cle(r, an, m)]);
   const prefixe = an + "-" + String(m).padStart(2, "0");
   const perso = E.taches.filter(t => m === mr ? (t.date.startsWith(prefixe) || (!t.faite && t.date < iso())) : t.date.startsWith(prefixe)).sort((a, b) => a.date.localeCompare(b.date));
@@ -168,10 +168,16 @@ function ecranPlante(id) {
   ${vueAnnee(p.espece)}${rs.length && !p.archive ? `<h2>En ${MOIS[m - 1]}</h2><div class="bloc">${rs.map(r => vueRegle(r, d.getFullYear(), m, false)).join("")}</div>` : ""}
   <h2>Vie de la plante</h2>${fil(l, false)}`;
 }
+function vueCalendrierSoins() {
+  const d = new Date(), m = d.getMonth() + 1, an = d.getFullYear(), rs = REGLES.filter(r => r.cat === "trait" && active(r)), ici = rs.filter(r => r.mois.includes(m));
+  const suite = [...Array(11)].map((_, i) => (m + i) % 12 + 1).map(x => [x, rs.filter(r => r.mois.includes(x))]).filter(x => x[1].length);
+  return `<h2>À traiter en ${MOIS[m - 1]}</h2><div class="bloc">${ici.map(r => vueRegle(r, an, m)).join("") || `<p class="vide">Aucun traitement prévu ce mois-ci.</p>`}</div>
+  ${suite.length ? `<details><summary><b class="cat plant">Voir les traitements des mois suivants</b></summary><div class="bloc">${suite.map(([x, l]) => `<div class="ligne"><div class="c"><b>${cap(MOIS[x - 1])}</b>${l.map(r => `<small>${h(r.titre)}</small>`).join("")}</div></div>`).join("")}</div></details>` : ""}`;
+}
 function ecranSoins() {
   const l = E.entrees.filter(e => e.genre === "traitement" || e.genre === "fertilisation").sort(tri), ps = passages();
   return `<h1>Traitements</h1><div class="rang"><button class="btn p" data-a="noter" data-genre="traitement">Noter un traitement</button></div>
-  ${ps.length ? `<h2>Prochains passages</h2>${vuePassages(ps)}` : ""}
+  ${vueCalendrierSoins()}${ps.length ? `<h2>Prochains passages</h2>${vuePassages(ps)}` : ""}
   <h2>Mes produits</h2><div class="bloc">${E.produits.map(p => { const bas = p.stock != null && (p.stock <= 0 || (p.seuil != null && p.stock <= p.seuil));
     return `<button class="ligne" data-a="editerProduit" data-id="${p.id}"><span class="c"><b>${h(p.nom)}</b><small>${h(p.role)}</small>${bas ? `<small class="cat recolte">${p.stock < 0 ? "Stock à recompter" : "À racheter"}</small>` : ""}</span><span class="n">${p.stock == null ? "à compter" : nb(p.stock) + " " + h(p.unite)}</span></button>`; }).join("")}</div>
   <button class="lien" data-a="nouveauProduit">Ajouter un produit</button><p class="g">Au jardin, utilise des produits portant la mention EAJ, « emploi autorisé dans les jardins ». La dose est celle de la notice.</p>
@@ -180,7 +186,7 @@ function ecranSoins() {
 function ecranReglages() {
   const inst = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   return `<h1>Réglages</h1>
-  ${inst ? "" : `<div class="avis"><b>Installe l'appli avant de la remplir.</b> Dans Safari : bouton Partager, puis « Sur l'écran d'accueil ». L'appli installée a sa propre mémoire, séparée de celle de Safari.</div>`}
+  ${inst ? "" : `<div class="avis"><b>Installe l'appli avant de la remplir.</b> iPhone, dans Safari : bouton Partager, puis « Sur l'écran d'accueil ». Android, dans Chrome : menu ⋮, puis « Ajouter à l'écran d'accueil ».</div>`}
   ${blocGithub()}<h2>Sauvegarde dans un fichier</h2>${G ? "" : "<p>Pour l'instant, tes données et tes photos sont seulement dans ce téléphone.</p>"}
   <p>Dernière sauvegarde : ${E.sauvegarde ? dateFr(E.sauvegarde) : "aucune"}</p>
   <div class="rang"><button class="btn p" data-a="exporter">Sauvegarder dans un fichier</button><button class="btn" data-a="choisirImport">Restaurer</button></div><input type="file" id="import" accept=".json,application/json" hidden>
@@ -392,7 +398,8 @@ const A = {
     if (el.checked) {
       const c = ciblesRegle(r), id = uid(); E.faites[d.k] = id;
       E.entrees.push({ id, cree: Date.now(), regle: d.k, titre: r.titre, genre: GENRE_CAT[r.cat], date: iso(), zone: c.zones[0]?.id || c.plantes[0].zone, plantes: c.plantes.map(p => p.id), note: "", produit: "", quantite: null, unite: "g", recolte: null, prochain: "", suite: "" });
-      if (await sauver()) { rendre(); toast("Fait, et noté dans le journal", "Préciser", () => { const e = E.entrees.find(e => e.id === id); if (e) formEntree(e); }); }
+      if (r.cat === "trait") { if (await sauver()) { rendre(); formEntree(E.entrees.find(e => e.id === id)); toast("Précise le produit et la quantité"); } }
+      else if (await sauver()) { rendre(); toast("Fait, et noté dans le journal", "Préciser", () => { const e = E.entrees.find(e => e.id === id); if (e) formEntree(e); }); }
     } else {
       const id = E.faites[d.k], e = E.entrees.find(e => e.id === id), touchee = e && (e.note || e.produit || e.recolte != null || e.prochain || E.photos.some(p => p.entree === id));
       delete E.faites[d.k]; if (e && !touchee) E.entrees = E.entrees.filter(x => x !== e);
