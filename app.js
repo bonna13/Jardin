@@ -117,6 +117,8 @@ function vueAnnee(espece) {
   ${cats.map(c => `<div class="l">${MOIS.map((_, i) => `<i class="${rs.some(r => r.cat === c && r.mois.includes(i + 1)) ? c : ""}"></i>`).join("")}</div>`).join("")}<div class="leg">${cats.map(c => `<span class="cat ${c}">${CATS[c]}</span>`).join("")}</div></div>`;
 }
 
+const vueFiche = espece => !FICHES[espece] ? "" : `<h2>Repères ${h(ESPECES[espece].toLowerCase())}</h2><div class="bloc fiche">${FICHES[espece].map(([t, l]) => `<details><summary><b>${h(t)}</b></summary><ul>${l.map(x => `<li>${h(x)}</li>`).join("")}</ul></details>`).join("")}</div>`;
+
 /* ---------- Écrans ---------- */
 let moisVu = null;
 function ecranAccueil() {
@@ -153,7 +155,7 @@ function ecranZone(id) {
   <p class="g">${TYPES_ZONE[z.type]}${z.surface != null ? ", " + nb(z.surface) + " m²" : ""}</p>${z.note ? `<p class="pre">${h(z.note)}</p>` : ""}
   <div class="rang"><button class="btn p" data-a="noter" data-zone="${id}">Noter</button>${boutonPhoto(`data-zone="${id}"`)}<button class="btn" data-a="demander" data-zone="${id}">Demander à Claude</button></div>
   <h2>Plantes</h2><div class="bloc">${plantesDe(id).map(lignePlante).join("") || `<p class="vide">Aucune plante.</p>`}</div><button class="lien" data-a="nouvellePlante" data-zone="${id}">Ajouter une plante</button>
-  <h2>Vie de la zone</h2>${fil(entreesZone(id), true)}`;
+  ${[...new Set(plantesDe(id).map(p => p.espece))].map(vueFiche).join("")}<h2>Vie de la zone</h2>${fil(entreesZone(id), true)}`;
 }
 function ecranPlante(id) {
   const p = plante(id); if (!p) return ecranJardin();
@@ -166,7 +168,7 @@ function ecranPlante(id) {
   ${Object.entries(parAn).map(([a, k]) => `<p>Récolte ${a} : <b>${nb(k)} kg</b></p>`).join("")}
   <div class="rang"><button class="btn p" data-a="noter" data-plante="${id}">Noter</button>${boutonPhoto(`data-plante="${id}"`)}<button class="btn" data-a="demander" data-plante="${id}">Demander à Claude</button></div>
   ${vueAnnee(p.espece)}${rs.length && !p.archive ? `<h2>En ${MOIS[m - 1]}</h2><div class="bloc">${rs.map(r => vueRegle(r, d.getFullYear(), m, false)).join("")}</div>` : ""}
-  <h2>Vie de la plante</h2>${fil(l, false)}`;
+  ${p.archive ? "" : vueFiche(p.espece)}<h2>Vie de la plante</h2>${fil(l, false)}`;
 }
 function vueCalendrierSoins() {
   const d = new Date(), m = d.getMonth() + 1, an = d.getFullYear(), rs = REGLES.filter(r => r.cat === "trait" && active(r)), ici = rs.filter(r => r.mois.includes(m));
